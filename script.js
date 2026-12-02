@@ -35,7 +35,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu();});
 })();
 
 // LR10: initialize CDN libraries after DOM is ready.
-document.addEventListener('DOMContentLoaded', () => {
+function initGallery() {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (typeof Swiper !== 'undefined') {
     const carousel = new Swiper('.retro-swiper', {
@@ -65,40 +65,24 @@ document.addEventListener('DOMContentLoaded', () => {
   } else if (typeof Fancybox !== 'undefined') {
     Fancybox.bind('[data-fancybox="retro-gallery"]', { Images: { zoom: true } });
   }
+}
+
+// LR12: load optional media resources outside the critical rendering path.
+function loadScript(url) { return new Promise((resolve,reject)=>{const el=document.createElement('script');el.src=url;el.onload=resolve;el.onerror=reject;document.head.append(el);}); }
+function loadStyle(url) { return new Promise((resolve,reject)=>{const el=document.createElement('link');el.rel='stylesheet';el.href=url;el.onload=resolve;el.onerror=reject;document.head.append(el);}); }
+document.addEventListener('DOMContentLoaded',()=>{
+ const gallery=document.querySelector('#gallery');
+ const startGallery=()=>{Promise.all([
+loadStyle("https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css"),
+loadStyle("https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0/dist/fancybox/fancybox.css"),
+loadScript("https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"),
+loadScript("https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0/dist/fancybox/fancybox.umd.js")
+ ]).then(initGallery).catch(()=>console.warn('Галерея: доступний базовий режим.'));};
+ if(gallery && 'IntersectionObserver' in window){const observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();startGallery();}},{rootMargin:'500px'});observer.observe(gallery);}else if(gallery)startGallery();
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){const startTyped=()=>loadScript("https://cdn.jsdelivr.net/npm/typed.js@2.1.0/dist/typed.umd.js").then(()=>{const reducedMotion=false;
   if (typeof Typed !== 'undefined' && !reducedMotion) {
     new Typed('#typedSlogan', { strings: ['Стиль поза часом.', 'Історія у кожній деталі.', 'Створено для емоцій.'], typeSpeed: 55, backSpeed: 30, backDelay: 1900, loop: true, showCursor: true });
   }
-});
 
-/* LR11 */
-(() => {
-  'use strict';
-  const prices = { classic: 10000, premium: 20000, rare: 35000 };
-  function calculate(raw, type, inspection, delivery) {
-    const count = Number(raw);
-    if (String(raw).trim() === '' || !Number.isFinite(count) || !Number.isInteger(count) || count < 1 || count > 10) return {error:'Введіть цілу кількість автомобілів від 1 до 10.', field:'count'};
-    if (!Object.hasOwn(prices, type)) return {error:'Оберіть категорію автомобіля.', field:'type'};
-    return {total: count * (prices[type] + (inspection ? 150 : 0) + (delivery ? 500 : 0))};
-  }
-  if (typeof module !== 'undefined' && module.exports) module.exports = calculate;
-  if (typeof document === 'undefined') return;
-  function init() {
-    const root = document.getElementById('retro-calculator');
-    if (!root) return;
-    const get = id => root.querySelector('#retro-' + id);
-    const count = get('count'), type = get('type'), inspection = get('inspection'), delivery = get('delivery'), total = get('total'), error = get('error'), typeError = get('type-error');
-    if ([count,type,inspection,delivery,total,error,typeError].some(el => !el)) { console.warn('RetroAuto: відсутній елемент віджета'); return; }
-    function update() {
-      const result = calculate(count.value, type.value, inspection.checked, delivery.checked);
-      error.textContent = result.field === 'count' ? result.error : '';
-      typeError.textContent = result.field === 'type' ? result.error : '';
-      count.setAttribute('aria-invalid', String(result.field === 'count'));
-      type.setAttribute('aria-invalid', String(result.field === 'type'));
-      total.textContent = result.error ? '—' : new Intl.NumberFormat('uk-UA', {style:'currency',currency:'USD',maximumFractionDigits:0}).format(result.total);
-    }
-    root.addEventListener('input', update);
-    root.addEventListener('change', update);
-    update();
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, {once:true}); else init();
-})();
+ }).catch(()=>{}); if('requestIdleCallback' in window)requestIdleCallback(startTyped,{timeout:4000});else setTimeout(startTyped,1500);}
+});
